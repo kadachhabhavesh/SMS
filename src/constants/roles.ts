@@ -1,0 +1,9 @@
+export const GLOBAL_ROLES = {
+  SUPER_ADMIN: "SUPER_ADMIN",
+  USER: "USER"
+};
+
+export const SOCIETY_ROLES = {
+  SOCIETY_ADMIN: "SOCIETY_ADMIN",
+  RESIDENT: "RESIDENT"
+};
