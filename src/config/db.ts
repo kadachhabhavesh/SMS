@@ -8,5 +8,5 @@ export const connectDB = async () => {
   }
 
   await mongoose.connect(env.MONGO_URI);
-  logger.info("MongoDB connected");
+  logger.info("***** MongoDB connected *****");
 };

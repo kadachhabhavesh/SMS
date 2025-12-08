@@ -1,12 +1,11 @@
 import { Router } from "express";
 import authRoutes from "@modules/auth/auth.routes";
-// later: import societyRoutes from "@modules/society/society.routes"; etc.
+import societyRoutes from "@modules/society/society.routes";
+import { authMiddleware } from "@middleware/auth.middleware";
 
 const router = Router();
 
 router.use("/auth", authRoutes);
-// router.use("/societies", societyRoutes);
-// router.use("/payments", paymentRoutes);
-// ...
+router.use("/societies", authMiddleware, societyRoutes);
 
 export default router;

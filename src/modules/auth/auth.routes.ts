@@ -6,22 +6,9 @@ import { authMiddleware } from "@middleware/auth.middleware";
 
 const router = Router();
 
-router.post(
-  "/register",
-  validate(AuthValidator.register, "body"),
-  AuthController.register
-);
+router.post("/register", validate(AuthValidator.register), AuthController.register);
+router.post("/login", validate(AuthValidator.login), AuthController.login);
 
-router.post(
-  "/login",
-  validate(AuthValidator.login, "body"),
-  AuthController.login
-);
-
-router.get(
-  "/me",
-  authMiddleware,
-  AuthController.me
-);
+router.get("/me", authMiddleware, AuthController.me);
 
 export default router;

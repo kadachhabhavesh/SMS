@@ -5,8 +5,9 @@ import { sendSuccess } from "@utils/response";
 export class AuthController {
   static async register(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AuthService.register(req.body);
-      return sendSuccess(res, result, "User registered successfully");
+      const { name, phone, email, password } = req.body;
+      const data = await AuthService.register(name, phone, email, password);
+      return sendSuccess(res, data, "User registered");
     } catch (err) {
       next(err);
     }
@@ -14,24 +15,15 @@ export class AuthController {
 
   static async login(req: Request, res: Response, next: NextFunction) {
     try {
-      const result = await AuthService.login(req.body);
-      return sendSuccess(res, result, "Login successful");
+      const { email, password } = req.body;
+      const data = await AuthService.login(email, password);
+      return sendSuccess(res, data, "Login successful");
     } catch (err) {
       next(err);
     }
   }
 
-  static async me(req: Request, res: Response, next: NextFunction) {
-    try {
-      if (!req.user) {
-        const error: any = new Error("Unauthorized");
-        error.statusCode = 401;
-        throw error;
-      }
-      // In real code, fetch user from DB if needed
-      return sendSuccess(res, { user: req.user }, "Current user");
-    } catch (err) {
-      next(err);
-    }
+  static async me(req: Request, res: Response) {
+    return sendSuccess(res, req.user);
   }
 }

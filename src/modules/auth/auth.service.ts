@@ -1,58 +1,63 @@
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
-import { AuthUserModel } from "./auth.model";
-import { RegisterDto, LoginDto } from "./auth.dto";
-import { env } from "@config/env";
+import  UserModel from "../auth/auth.model";
 
 export class AuthService {
-  static async register(data: RegisterDto) {
-    const existing = await AuthUserModel.findOne({ email: data.email });
-    if (existing) {
-      const error: any = new Error("User already exists with this email");
-      error.statusCode = 400;
-      throw error;
+  static async register(name: string, phone: string, email?: string, password?: string) {
+    const existing = await UserModel.findOne({ phone });
+    if (existing) throw new Error("User already exists");
+
+    let passwordHash = undefined;
+
+    if (password) {
+      passwordHash = await bcrypt.hash(password, 10);
     }
 
-    const hashed = await bcrypt.hash(data.password, 10);
-
-    const user = await AuthUserModel.create({
-      name: data.name,
-      email: data.email,
-      password: hashed,
-      role: data.role || "RESIDENT",
-      societyId: data.societyId
+    const user = await UserModel.create({
+      name,
+      phone,
+      email,
+      passwordHash,
+      role: "USER",     
+      societies: []
     });
 
-    const token = this.generateToken(user._id.toString(), user.role, user.societyId?.toString());
-
-    return { user, token };
+    return this.generateTokenResponse(user);
   }
 
-  static async login(data: LoginDto) {
-    const user = await AuthUserModel.findOne({ email: data.email });
-    if (!user) {
-      const error: any = new Error("Invalid credentials");
-      error.statusCode = 401;
-      throw error;
+  static async login(email: string, password?: string) {
+    const user = await UserModel.findOne({ email });
+    if (!user) throw new Error("User not found");
+
+    if (password && user.passwordHash) {
+      const isMatch = await bcrypt.compare(password, user.passwordHash);
+      if (!isMatch) throw new Error("Invalid password");
     }
 
-    const match = await bcrypt.compare(data.password, user.password);
-    if (!match) {
-      const error: any = new Error("Invalid credentials");
-      error.statusCode = 401;
-      throw error;
-    }
-
-    const token = this.generateToken(user._id.toString(), user.role, user.societyId?.toString());
-
-    return { user, token };
+    return this.generateTokenResponse(user);
   }
 
-  private static generateToken(userId: string, role: string, societyId?: string) {
-    return jwt.sign(
-      { userId, role, societyId },
-      env.JWT_SECRET,
-      { expiresIn: env.JWT_EXPIRES_IN }
+  static generateTokenResponse(user: any) {
+    const token = jwt.sign(
+      {
+        userId: user._id,
+        globalRole: user.role,
+        societies: user.societies
+      },
+      process.env.JWT_SECRET!,
+      { expiresIn: "7d" }
     );
+
+    return {
+      token,
+      user: {
+        id: user._id,
+        name: user.name,
+        phone: user.phone,
+        email: user.email,
+        role: user.role,
+        societies: user.societies
+      }
+    };
   }
 }
