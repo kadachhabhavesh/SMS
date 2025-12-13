@@ -18,7 +18,8 @@
       "@middleware/*": ["middleware/*"],
       "@utils/*": ["utils/*"],
       "@constants/*": ["constants/*"],
-      "@types/*": ["types/*"]
+      "@types/*": ["types/*"],
+      "@notifications/*": ["notifications/*"]
     }
   },
   "include": ["src"],
