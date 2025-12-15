@@ -1,8 +1,9 @@
-import { registerSchema, loginSchema, sendOtpMailSchema, verifyOtpSchema } from "./auth.dto";
+import { registerSchema, loginSchema, sendOtpMailSchema, verifyOtpSchema, resetPasswordSchema } from "./auth.dto";
 
 export const AuthValidator = {
   register: registerSchema,
   login: loginSchema,
   sendOtpMail: sendOtpMailSchema,
-  verifyOtp: verifyOtpSchema
+  verifyOtp: verifyOtpSchema,
+  resetPassword: resetPasswordSchema
 };

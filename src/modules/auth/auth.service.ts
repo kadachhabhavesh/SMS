@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import { UserModel } from "../user/user.model";
 import { sendEmail } from "@notifications/email.service";
 import crypto from "crypto";
+import { OTPFor } from "@constants/common";
 
 export class AuthService {
   static generateTokenResponse(user: any) {
@@ -79,11 +80,11 @@ export class AuthService {
 
     return {
       token,
-      user
+      user,
     };
   }
 
-  static async sendEmailOtp(email: string) {
+  static async sendEmailOtp(email: string, otpFor = OTPFor.EMAIL_VERIFICATION) {
     const user = await UserModel.findOne({ email });
 
     if (!user) {
@@ -92,7 +93,6 @@ export class AuthService {
 
     if (user.otp?.expiresAt && user.otp.expiresAt > new Date()) {
       throw new Error("OTP already sent. Please wait.");
-
     }
 
     const otp = crypto.randomInt(100000, 999999).toString();
@@ -109,7 +109,9 @@ export class AuthService {
 
       await sendEmail(
         email,
-        "Your Email Verification Code",
+        OTPFor.EMAIL_VERIFICATION === otpFor
+          ? "Your Email Verification Code"
+          : "Reset Password OTP",
         `<h2>Your OTP is <strong>${otp}</strong></h2>`
       );
     } catch (error) {
@@ -119,7 +121,11 @@ export class AuthService {
     }
   }
 
-  static async verifyEmailOtp(email: string, otp: string) {
+  static async verifyEmailOtp(
+    email: string,
+    otp: string,
+    otpFor = OTPFor.EMAIL_VERIFICATION
+  ) {
     const user = await UserModel.findOne({ email });
 
     if (!user || !user.otp) {
@@ -155,32 +161,68 @@ export class AuthService {
       throw new Error("JWT configuration error");
     }
 
-    const updatedUser = await UserModel.findOneAndUpdate(
-      { email },
-      {
-        emailVerified: true,
-        $unset: { otp: "" },
-      },
-      { new: true }
-    );
+    let responseObject = {};
 
-    if (!updatedUser) {
-      throw new Error("Verification failed");
+    if (otpFor == OTPFor.EMAIL_VERIFICATION) {
+      const updatedUser = await UserModel.findOneAndUpdate(
+        { email },
+        {
+          emailVerified: true,
+          $unset: { otp: "" },
+        },
+        { new: true }
+      );
+      if (!updatedUser) {
+        throw new Error("Verification failed");
+      }
+      const token = jwt.sign(
+        {
+          userId: updatedUser._id,
+          globalRole: updatedUser.role,
+          societies: updatedUser.societies,
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d" }
+      );
+      responseObject = {
+        token,
+        user: updatedUser,
+      };
+    } else {
+      await user.updateOne({ $unset: { otp: "" } });
+
+      const resetToken = jwt.sign(
+        { userId: user._id, purpose: "RESET_PASSWORD" },
+        process.env.JWT_SECRET!,
+        { expiresIn: "5m" }
+      );
+
+      responseObject = {
+        token: resetToken,
+      };
+    }
+    return responseObject;
+  }
+
+  static async forgotPasswordReset(resetToken: string, newPassword: string) {
+    let payload: any;
+
+    try {
+      payload = jwt.verify(resetToken, process.env.JWT_SECRET!);
+    } catch {
+      throw new Error("Invalid or expired reset token");
     }
 
-    const token = jwt.sign(
-      {
-        userId: updatedUser._id,
-        globalRole: updatedUser.role,
-        societies: updatedUser.societies,
-      },
-      process.env.JWT_SECRET,
-      { expiresIn: "7d" }
-    );
+    if (payload.purpose !== "RESET_PASSWORD") {
+      throw new Error("Invalid reset token");
+    }
 
-    return {
-      token,
-      user: updatedUser,
-    };
+    const passwordHash = await bcrypt.hash(newPassword, 10);
+
+    await UserModel.findByIdAndUpdate(payload.userId, {
+      passwordHash,
+    });
+
+    return;
   }
 }

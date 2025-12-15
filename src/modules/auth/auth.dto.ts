@@ -30,3 +30,9 @@ export const verifyOtpSchema = z.object({
 });
 
 export type verifyOtpDto = z.infer<typeof verifyOtpSchema>;
+
+export const resetPasswordSchema = z.object({
+  newPassword: z.string().min(8).max(50),
+  resetToken: z.string()
+});
+export type resetPasswordSchemaDto = z.infer<typeof resetPasswordSchema>;
