@@ -1,0 +1,7 @@
+wingName,floor,flatNumber,type,areaSqFt
+A,1,A-101,2BHK,850
+A,1,A-102,2BHK,860
+A,2,A-201,3BHK,1100
+B,1,B-101,1BHK,550
+B,2,B-201,2BHK,750
+C,5,C-502,3BHK,1200

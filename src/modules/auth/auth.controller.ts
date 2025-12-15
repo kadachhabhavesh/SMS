@@ -2,6 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { AuthService } from "./auth.service";
 import { sendSuccess } from "@utils/response";
 import { OTPFor } from "@constants/common";
+import { logger } from "@config/logger";
 
 export class AuthController {
   static async register(req: Request, res: Response, next: NextFunction) {
@@ -16,7 +17,7 @@ export class AuthController {
       );
       return sendSuccess(res, data, "User registered");
     } catch (err) {
-      console.log(err);
+      logger.error(err);
       next(err);
     }
   }

@@ -24,7 +24,7 @@ export class SocietyController {
 
   static async getById(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await SocietyService.getSocietyById(req.params.id);
+      const data = await SocietyService.getSocietyById(req.params.societyId);
       return sendSuccess(res, data);
     } catch (err) {
       next(err);
@@ -34,7 +34,7 @@ export class SocietyController {
   static async updateMaintenance(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await SocietyService.updateMaintenanceConfig(
-        req.params.id,
+        req.params.societyId,
         req.body
       );
       return sendSuccess(res, data, "Maintenance config updated");
@@ -45,8 +45,8 @@ export class SocietyController {
 
   static async updateModules(req: Request, res: Response, next: NextFunction) {
     try {
-      const data = await SocietyService.updateModules(req.params.id, req.body);
-      return sendSuccess(res, data, "Modules updated");
+      const data = await SocietyService.updateModules(req.params.societyId, req.body);
+      return sendSuccess(res, data, "Modules enabled");
     } catch (err) {
       next(err);
     }
@@ -55,12 +55,60 @@ export class SocietyController {
   static async assignPrimaryAdmin(req: Request, res: Response, next: NextFunction) {
     try {
       const data = await SocietyService.updatePrimaryAdmin(
-        req.params.id,
+        req.params.societyId,
         req.body.userId
       );
       return sendSuccess(res, data, "Primary admin assigned");
     } catch (err) {
       next(err);
+    }
+  }
+
+  static async createWings(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await SocietyService.createWings(
+        req.params.societyId,
+        req.body
+      );
+      sendSuccess(res, data);
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  static async uploadWingsCSV(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await SocietyService.uploadWingsCSV(
+        req.params.societyId,
+        req.file!.path
+      );
+      sendSuccess(res, data);
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  static async uploadFlatsCSV(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await SocietyService.uploadFlatsCSV(
+        req.params.societyId,
+        req.file!.path
+      );
+      sendSuccess(res, data);
+    } catch (e) {
+      next(e);
+    }
+  }
+
+  static async createFlat(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await SocietyService.createFlat(
+        req.params.societyId,
+        req.body
+      );
+      sendSuccess(res, data);
+    } catch (e) {
+      next(e);
     }
   }
 }

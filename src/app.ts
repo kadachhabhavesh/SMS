@@ -8,6 +8,7 @@ import { errorMiddleware } from "./middleware/error.middleware";
 export const createApp = (): Application => {
   const app = express();
 
+  
   app.use(cors({ origin: true, credentials: true }));
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));

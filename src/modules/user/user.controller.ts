@@ -6,8 +6,7 @@ export class UserController {
   
   static async getProfile(req: Request, res: Response, next: NextFunction) {
     try {
-      const profile = await UserService.getProfile(req.user!.userId);
-      return sendSuccess(res, profile);
+      return sendSuccess(res, req.user!);
     } catch (err) {
       next(err);
     }

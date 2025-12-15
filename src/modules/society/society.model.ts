@@ -3,6 +3,8 @@ import mongoose, { Schema, Document, Model } from "mongoose";
 export interface ISociety extends Document {
   name: string;
   code: string;
+  logoUrl?: string;
+  status: string
 
   address: {
     line1?: string;
@@ -13,7 +15,6 @@ export interface ISociety extends Document {
     country?: string;
   };
 
-  logoUrl?: string;
 
   bankDetails: {
     accountName?: string;
@@ -44,6 +45,12 @@ const SocietySchema = new Schema<ISociety>(
     name: { type: String, required: true },
 
     code: { type: String, unique: true },
+
+    status: {
+      type: String,
+      enum: ["TRIAL", "SUBSCRIPTION"],
+      default: "TRIAL"
+    },
 
     address: {
       line1: String,
