@@ -5,14 +5,14 @@ import { FlatModel } from "@modules/flat/models/flat.model";
 import { SocietyModel } from "./society.model";
 import {
   AddWingsInput,
-  AddWingType,
   CreateSocietyInput,
   SocietyStatus,
   UpdateMaintenanceConfigInput,
   UpdateModulesInput,
 } from "./society.types";
 import mongoose from "mongoose";
-import { logger } from "@config/logger";
+import { UserModel } from "@modules/user/user.model";
+import { GLOBAL_ROLES } from "@constants/roles";
 
 export class SocietyService {
   static async createSociety(input: CreateSocietyInput) {
@@ -50,12 +50,46 @@ export class SocietyService {
     );
   }
 
-  static async updatePrimaryAdmin(id: string, userId: string) {
-    return SocietyModel.findByIdAndUpdate(
-      id,
-      { primaryAdminUserId: userId },
-      { new: true }
+  static async updatePrimaryAdmin(societyId: string, userId: string) {
+    // Validate society
+    const society = await SocietyModel.findById(societyId);
+    if (!society) {
+      throw new Error("Society not found");
+    }
+
+    // Validate user
+    const user = await UserModel.findById(userId);
+    if (!user || !user.isActive) {
+      throw new Error("Invalid or inactive user");
+    }
+
+    // Ensure user has platform access
+    if (user.role !== GLOBAL_ROLES.USER) {
+      throw new Error("Only USER role can be assigned as society admin");
+    }
+
+    // Ensure user is linked to this society (or add them)
+    const existingLink = user.societies.find(
+      (s) => s.societyId.toString() === societyId
     );
+
+    if (!existingLink) {
+      user.societies.push({
+        societyId: new mongoose.Types.ObjectId(societyId),
+        role: "SOCIETY_ADMIN",
+        flatIds: [],
+      });
+    } else {
+      existingLink.role = "SOCIETY_ADMIN";
+    }
+
+    await user.save();
+
+    // Update society primary admin
+    society.primaryAdminUserId = user._id;
+    await society.save();
+
+    return society;
   }
 
   static async createWings(societyId: string, input: AddWingsInput) {
@@ -167,29 +201,6 @@ export class SocietyService {
       }
     }
 
-    // update wing stats
-    const flatCounts = await FlatModel.aggregate([
-      {
-        $match: {
-          societyId: new mongoose.Types.ObjectId(societyId),
-        },
-      },
-      {
-        $group: {
-          _id: "$wingId",
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    // update each wing with correct flat count
-    for (const item of flatCounts) {
-      await WingModel.updateOne(
-        { _id: item._id },
-        { $set: { flats: item.count } }
-      );
-    }
-
     if (skipped.length) {
       throw {
         skipped,
@@ -199,15 +210,13 @@ export class SocietyService {
     return { inserted, errors: [] };
   }
 
-  static async createFlat(
-    societyId: string,
-    payload: any
-  ) {
-    const { wingId, flatNumber, floor, type, areaSqFt, maintenanceAmount } = payload;
+  static async createFlat(societyId: string, payload: any) {
+    const { wingId, flatNumber, floor, type, areaSqFt, maintenanceAmount } =
+      payload;
 
     const wing = await WingModel.findOne({
       _id: wingId,
-      societyId
+      societyId,
     });
 
     if (!wing) {
@@ -219,22 +228,188 @@ export class SocietyService {
       wingId,
       flatNumber,
       floor,
-      ...(type ? {type}:{}),
-      ...(areaSqFt ? {areaSqFt}:{}),
-      ...(maintenanceAmount ? {maintenanceAmount}:{}),
-      isActive: true
+      ...(type ? { type } : {}),
+      ...(areaSqFt ? { areaSqFt } : {}),
+      ...(maintenanceAmount ? { maintenanceAmount } : {}),
+      isActive: true,
     });
-
-    const count = await FlatModel.countDocuments({
-      societyId,
-      wingId
-    });
-
-    await WingModel.updateOne(
-      { _id: wingId },
-      { $set: { flats: count } }
-    );
 
     return flat;
+  }
+
+  static async updateWing(
+    societyId: string,
+    wingId: string,
+    payload: {
+      name?: string;
+      isActive?: boolean;
+      floors?: number;
+      flats?: number;
+    }
+  ) {
+    const wing = await WingModel.findOne({
+      _id: wingId,
+      societyId,
+    });
+
+    if (!wing) {
+      throw new Error("Wing not found for this society");
+    }
+
+    if (payload.name && payload.name !== wing.name) {
+      const exists = await WingModel.findOne({
+        societyId,
+        name: payload.name,
+        _id: { $ne: wingId },
+      });
+
+      if (exists) {
+        throw new Error(`Wing with name ${payload.name} already exists`);
+      }
+    }
+
+    if (payload.name !== undefined) wing.name = payload.name;
+    if (payload.isActive !== undefined) wing.isActive = payload.isActive;
+    if (payload.floors !== undefined) wing.floors = payload.floors;
+    if (payload.flats !== undefined) wing.flats = payload.flats;
+
+    await wing.save();
+
+    return wing;
+  }
+
+  static async updateFlat(societyId: string, flatId: string, payload: any) {
+    const flat = await FlatModel.findOne({
+      _id: flatId,
+      societyId,
+    });
+
+    if (!flat) {
+      throw new Error("Flat not found for this society");
+    }
+
+    // If wingId is changing, validate new wing
+    if (payload.wingId && payload.wingId !== flat.wingId?.toString()) {
+      const wing = await WingModel.findOne({
+        _id: payload.wingId,
+        societyId,
+      });
+
+      if (!wing) {
+        throw new Error("Target wing does not belong to this society");
+      }
+
+      flat.wingId = payload.wingId;
+    }
+
+    // If flatNumber changes, ensure uniqueness within society
+    if (payload.flatNumber && payload.flatNumber !== flat.flatNumber) {
+      const exists = await FlatModel.findOne({
+        societyId,
+        flatNumber: payload.flatNumber,
+        _id: { $ne: flatId },
+      });
+
+      if (exists) {
+        throw new Error(`Flat ${payload.flatNumber} already exists`);
+      }
+
+      flat.flatNumber = payload.flatNumber;
+    }
+
+    // Update other allowed fields
+    if (payload.floor !== undefined) flat.floor = payload.floor;
+    if (payload.type !== undefined) flat.type = payload.type;
+    if (payload.areaSqFt !== undefined) flat.areaSqFt = payload.areaSqFt;
+    if (payload.maintenanceAmount !== undefined)
+      flat.maintenanceAmount = payload.maintenanceAmount;
+    if (payload.isActive !== undefined) flat.isActive = payload.isActive;
+
+    await flat.save();
+
+    return flat;
+  }
+
+  static async addOwners(societyId: string, flatId: string, payload: any) {
+    const { owners } = payload;
+
+    // Validate flat
+    const flat = await FlatModel.findOne({ _id: flatId, societyId });
+    if (!flat) throw new Error("Flat not found");
+
+    // Validate primary owner rule
+    const primaryCount = owners.filter((o: any) => o.isPrimary).length;
+    if (primaryCount > 1) {
+      throw new Error("Only one primary owner is allowed");
+    }
+
+    // Validate users exist
+    const userIds = owners.map((o: any) => o.userId);
+    const userCount = await UserModel.countDocuments({
+      _id: { $in: userIds },
+    });
+    if (userCount !== userIds.length) {
+      throw new Error("One or more users do not exist in database");
+    }
+
+    // Replace flat owners
+    flat.owners = owners.map((o: any) => ({
+      userId: new mongoose.Types.ObjectId(o.userId),
+      isPrimary: o.isPrimary ?? false,
+      since: o.since ? new Date(o.since) : new Date(),
+    }));
+
+    await flat.save();
+
+    // NEW: sync users → societies
+    for (const owner of flat.owners) {
+      const user = await UserModel.findById(owner.userId);
+      if (!user) continue;
+
+      const existing = user.societies.find(
+        (s) => s.societyId.toString() === societyId
+      );
+
+      if (!existing) {
+        user.societies.push({
+          societyId: new mongoose.Types.ObjectId(societyId),
+          role: "RESIDENT",
+          flatIds: [flat._id],
+        });
+      } else {
+        // ensure flat is linked
+        if (
+          !existing.flatIds.some((id) => id.toString() === flat._id.toString())
+        ) {
+          existing.flatIds.push(flat._id);
+        }
+      }
+
+      await user.save();
+    }
+
+    return flat.owners;
+  }
+
+  static async addTenant(societyId: string, flatId: string, payload: any) {
+    const { tenant } = payload;
+
+    const flat = await FlatModel.findOne({ _id: flatId, societyId });
+    if (!flat) throw new Error("Flat not found");
+
+    const userExists = await UserModel.exists({ _id: tenant.userId });
+    if (!userExists) throw new Error("User does not exist");
+
+    flat.tenants.forEach((t) => (t.isActive = false));
+
+    flat.tenants.push({
+      userId: new mongoose.Types.ObjectId(tenant.userId),
+      isActive: true,
+      from: tenant.from ? new Date(tenant.from) : new Date(),
+      to: tenant.to ? new Date(tenant.to) : undefined,
+    });
+
+    await flat.save();
+    return flat.tenants;
   }
 }

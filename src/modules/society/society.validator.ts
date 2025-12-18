@@ -49,11 +49,53 @@ export const createFlatDto = z.object({
   maintenanceAmount: z.number().optional()
 });
 
+export const updateWingDto = z.object({
+  name: z.string().min(1).optional(),
+  isActive: z.boolean().optional(),
+  floors: z.number().nonnegative().optional(),
+  flats: z.number().positive()
+});
+
+export const updateFlatDto = z.object({
+  flatNumber: z.string().min(1).optional(),
+  floor: z.number().nonnegative().int().optional(),
+  type: z.string().optional(),
+  areaSqFt: z.number().positive().optional(),
+  maintenanceAmount: z.number().nonnegative().optional(),
+  wingId: z.string().length(24).optional(),
+  isActive: z.boolean().optional()
+});
+
+export const addOwnersDto = z.object({
+  owners: z.array(
+    z.object({
+      userId: z.string().length(24),
+      isPrimary: z.boolean().optional(),
+      since: z.string().optional()
+    })
+  )
+});
+
+export const addTenantDto = z.object({
+  tenant: z.object({
+    userId: z.string().length(24),
+    from: z.string().optional(),
+    to: z.string().optional()
+  })
+});
+
+
+
+
 export const SocietyValidator = {
   createSociety: createSocietyDto,
   updateMaintenanceConfig: updateMaintenanceConfigDto,
   updateModules: updateModulesDto,
   updatePrimaryAdmin: updatePrimaryAdminDto,
   createWings: createWingsDto,
-  createFlat: createFlatDto
+  createFlat: createFlatDto,
+  updateWing: updateWingDto,
+  updateFlat: updateFlatDto,
+  addOwners: addOwnersDto,
+  addTenant: addTenantDto
 };
